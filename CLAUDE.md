@@ -12,6 +12,7 @@
 | `examples/<토픽>/valid`, `invalid` | 통과해야 하는 예시와 거부돼야 하는 예시 |
 | `VERSION` | 계약 묶음 버전(major.minor.patch) |
 | `tools/contract_check.py` | 구조 검사와 호환성·버전 검사 |
+| `tools/register_schemas.py` | 토픽의 값 스키마를 레지스트리의 `<토픽>-value`에 등록(멱등) |
 | `docs/changes/NNN-<slug>/tasks.md` | 진행 중인 변경의 이 레포 작업 목록. spec은 메인 레포에 있고, 끝나면 이 폴더를 삭제한다 |
 
 ## 명령
@@ -21,6 +22,7 @@ uv run pytest                                   # 테스트와 커버리지 하�
 uv run mypy && ruff check . && ruff format --check .
 uv run python tools/contract_check.py           # 스키마·토픽·예시 + origin/main 대비 호환성·VERSION
 python3 .claude/harness/check.py                # 하네스 배포 파일이 고쳐지지 않았는지
+uv run python tools/register_schemas.py         # 레지스트리에 등록(환경변수는 .env.example)
 ```
 
 작업을 끝내기 전에 모두 돌리고 결과를 그대로 보고한다.
@@ -36,6 +38,7 @@ python3 .claude/harness/check.py                # 하네스 배포 파일이 고
 - 스키마를 추가하거나 바꾸면 valid·invalid 예시를 같이 고친다. 요구사항을 검증하는 테스트는 설명에 `[INGEST-R1]`처럼 ID를 적는다.
 - 필드의 `doc`에는 그 필드가 왜 있는지 쓴다. 근거가 요구사항이면 ID를 적는다.
 - 토픽 이름은 `<도메인>.<묶음>.v<n>`이다. 메시지 키 필드는 null이 될 수 없다.
+- 스키마는 이 레포의 등록 도구로만 레지스트리에 들어간다. 생산자는 등록하지 않는다(INGEST-R7, R8).
 
 ## 작업 규칙
 
