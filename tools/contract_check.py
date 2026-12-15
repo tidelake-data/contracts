@@ -174,12 +174,17 @@ def _topics(root: Path) -> dict[str, dict[str, Any]]:
 
 
 def check_topics(root: Path) -> list[str]:
-    """INGEST-R3: 토픽의 스키마가 있고, 메시지 키 필드가 있으며 null이 될 수 없는지 본다."""
+    """INGEST-R3: 토픽의 스키마가 있고, 메시지 키 필드가 있으며 null이 될 수 없는지 본다.
+
+    key를 적지 않은 토픽은 키 없이 보내는 토픽이다(INGEST-R12의 격리 토픽).
+    """
     problems: list[str] = []
     for topic, meta in _topics(root).items():
         schema_path = root / meta["schema"]
         if not schema_path.is_file():
             problems.append(f"토픽 {topic}: 스키마 파일이 없다({meta['schema']}).")
+            continue
+        if "key" not in meta:
             continue
         fields = {f["name"]: f for f in json.loads(schema_path.read_text("utf-8"))["fields"]}
         key = fields.get(meta["key"])
@@ -190,11 +195,33 @@ def check_topics(root: Path) -> list[str]:
     return problems
 
 
+def _is_bytes(kind: Any) -> bool:
+    return kind == "bytes" or (isinstance(kind, list) and "bytes" in kind)
+
+
+def _with_bytes(schema: dict[str, Any], datum: Any) -> Any:
+    """예시(JSON)의 bytes 필드를 바이트로 바꾼다.
+
+    JSON에는 바이트가 없어 Avro의 JSON 표기대로 글자 하나를 바이트 하나로 적는다(INGEST-R12).
+    """
+    if not isinstance(datum, dict):
+        return datum
+    names = {field["name"] for field in schema["fields"] if _is_bytes(field["type"])}
+    return {
+        name: value.encode("latin-1") if name in names and isinstance(value, str) else value
+        for name, value in datum.items()
+    }
+
+
 def validate_datum(schema: dict[str, Any], datum: Any) -> list[str]:
     """메시지 하나를 스키마로 검증한다. 문제 목록이 비어 있으면 통과다.
 
     Avro 라이브러리는 uuid 논리 타입의 형식을 보지 않으므로 여기서 따로 확인한다(INGEST-R1).
     """
+    try:
+        datum = _with_bytes(schema, datum)
+    except UnicodeEncodeError:
+        return ["bytes 필드에 한 바이트로 옮길 수 없는 글자가 있다."]
     try:
         validate(datum, fastavro.parse_schema(json.loads(json.dumps(schema))))
     except ValidationError as error:

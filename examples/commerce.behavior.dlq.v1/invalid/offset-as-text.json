@@ -1,0 +1,11 @@
+{
+  "source_topic": "commerce.behavior.v1",
+  "source_partition": 2,
+  "source_offset": "10482",
+  "source_timestamp": 1797292800000,
+  "source_key": null,
+  "source_value": null,
+  "reason": "MISSING_PRODUCT",
+  "detail": "CLICK 이벤트에 product_id가 없다",
+  "job": "silver-behavior"
+}

@@ -134,4 +134,4 @@ def test_ingest_r7_command_fails_when_schema_is_not_stored(
 
     assert main(env(registry), ROOT) == 1
 
-    assert SUBJECT in capsys.readouterr().err
+    assert "-value: 등록 뒤 최신 스키마가 계약과 다르다" in capsys.readouterr().err

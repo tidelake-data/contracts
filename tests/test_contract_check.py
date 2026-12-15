@@ -179,6 +179,38 @@ def test_check_topics_reports_bad_key_and_missing_schema(tmp_path: Path) -> None
     assert any("t.noschema" in p for p in problems)
 
 
+def test_ingest_r12_topic_without_key_is_accepted(tmp_path: Path) -> None:
+    """[INGEST-R12] 키를 적지 않은 토픽은 키 검사를 건너뛴다."""
+    (tmp_path / "schemas").mkdir()
+    (tmp_path / "schemas/E.avsc").write_text(OLD, encoding="utf-8")
+    (tmp_path / "topics.toml").write_text(
+        '[topics."t.keyless"]\nschema = "schemas/E.avsc"\n', encoding="utf-8"
+    )
+    assert cc.check_topics(tmp_path) == []
+
+
+BYTES_SCHEMA = {
+    "type": "record",
+    "name": "B",
+    "fields": [
+        {"name": "raw", "type": "bytes"},
+        {"name": "maybe", "type": ["null", "bytes"], "default": None},
+    ],
+}
+
+
+def test_ingest_r12_bytes_in_examples_are_written_as_latin1_text() -> None:
+    """[INGEST-R12] 예시의 bytes 필드는 Avro JSON 표기(글자 하나가 바이트 하나)로 적는다."""
+    assert cc.validate_datum(BYTES_SCHEMA, {"raw": "\u0000\u00ff", "maybe": "abc"}) == []
+    assert cc.validate_datum(BYTES_SCHEMA, {"raw": "", "maybe": None}) == []
+
+
+def test_ingest_r12_bytes_text_outside_one_byte_is_rejected() -> None:
+    """[INGEST-R12] 한 바이트로 옮길 수 없는 글자가 든 bytes 예시는 거부된다."""
+    assert cc.validate_datum(BYTES_SCHEMA, {"raw": "가", "maybe": None}) != []
+    assert cc.validate_datum(BYTES_SCHEMA, {"raw": 1, "maybe": None}) != []
+
+
 def test_check_examples_reports_wrong_expectation(tmp_path: Path) -> None:
     (tmp_path / "schemas").mkdir()
     (tmp_path / "schemas/E.avsc").write_text(OLD, encoding="utf-8")

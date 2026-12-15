@@ -42,7 +42,10 @@ def test_ingest_r7_every_topic_maps_to_its_value_subject() -> None:
     registrations = planned(ROOT)
 
     by_subject = {r.subject: json.loads(r.schema) for r in registrations}
-    assert set(by_subject) == {"commerce.behavior.v1-value"}
+    assert set(by_subject) == {
+        "commerce.behavior.v1-value",
+        "commerce.behavior.dlq.v1-value",
+    }
     assert by_subject["commerce.behavior.v1-value"]["name"] == "UserBehaviorEvent"
 
 
