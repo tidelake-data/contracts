@@ -1,0 +1,10 @@
+{
+  "event_id": "0b0e2f9a-3a54-4d53-8c7e-52f6f0a9c2d4",
+  "event_type": "ADD_TO_CART",
+  "occurred_at": 1797292805123,
+  "user_id": "user-000001",
+  "session_id": "session-0001",
+  "product_id": "product-0042",
+  "quantity": 2,
+  "platform": "IOS"
+}

@@ -1,0 +1,6 @@
+# 토픽과 스키마의 연결. key는 메시지 키로 쓰는 필드 이름이다.
+
+[topics."commerce.behavior.v1"]
+schema = "schemas/avro/commerce/behavior/UserBehaviorEvent.avsc"
+key = "user_id"
+description = "사용자 행동 이벤트(조회, 클릭, 장바구니). 같은 사용자의 이벤트는 같은 파티션에 순서대로 들어간다."

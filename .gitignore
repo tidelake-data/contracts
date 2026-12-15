@@ -1,0 +1,13 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# 도구 산출물
+__pycache__/
+.venv/
+.ruff_cache/
+.pytest_cache/
+.mypy_cache/
+.coverage
+.DS_Store

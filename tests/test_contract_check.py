@@ -1,0 +1,211 @@
+"""계약 검사 도구의 판정 규칙 검증."""
+
+import json
+import subprocess
+from pathlib import Path
+from typing import Any
+
+import contract_check as cc
+import pytest
+from contract_check import Level
+
+BASE: dict[str, Any] = {
+    "type": "record",
+    "name": "E",
+    "namespace": "x",
+    "doc": "설명",
+    "fields": [
+        {"name": "a", "type": "string", "doc": "a"},
+        {
+            "name": "t",
+            "type": {
+                "type": "enum",
+                "name": "T",
+                "symbols": ["UNKNOWN", "A"],
+                "default": "UNKNOWN",
+            },
+        },
+    ],
+}
+
+
+def variant(**changes: Any) -> str:
+    schema = json.loads(json.dumps(BASE))
+    if "add_field" in changes:
+        schema["fields"].append(changes["add_field"])
+    if "drop_field" in changes:
+        schema["fields"] = [f for f in schema["fields"] if f["name"] != changes["drop_field"]]
+    if "doc" in changes:
+        schema["doc"] = changes["doc"]
+    if "retype" in changes:
+        schema["fields"][0]["type"] = changes["retype"]
+    if "add_symbol" in changes:
+        schema["fields"][1]["type"]["symbols"].append(changes["add_symbol"])
+    return json.dumps(schema)
+
+
+OLD = json.dumps(BASE)
+OPTIONAL_FIELD = {"name": "b", "type": ["null", "string"], "default": None}
+
+
+@pytest.mark.parametrize(
+    ("new", "expected"),
+    [
+        (OLD, Level.NONE),
+        (json.dumps(BASE, indent=4), Level.NONE),
+        (variant(doc="다른 설명"), Level.PATCH),
+        (variant(add_field=OPTIONAL_FIELD), Level.MINOR),
+        (variant(add_symbol="B"), Level.MINOR),
+        (variant(add_field={"name": "b", "type": "string"}), Level.MAJOR),
+        (variant(drop_field="a"), Level.MAJOR),
+        (variant(retype="long"), Level.MAJOR),
+        (None, Level.MAJOR),
+    ],
+    ids=[
+        "같음", "서식만", "설명만", "기본값 있는 필드 추가", "enum 값 추가",
+        "기본값 없는 필드 추가", "필드 삭제", "타입 변경", "스키마 삭제",
+    ],
+)  # fmt: skip
+def test_ingest_r6_change_level(new: str | None, expected: Level) -> None:
+    """[INGEST-R6] 스키마 변경은 깨짐(MAJOR)·추가(MINOR)·설명(PATCH)으로 분류된다."""
+    assert cc.classify_change(OLD, new) == expected
+
+
+def test_ingest_r6_new_schema_is_minor() -> None:
+    """[INGEST-R6] 새 스키마 추가는 MINOR다."""
+    assert cc.classify_change(None, OLD) == Level.MINOR
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "required", "ok"),
+    [
+        ("1.2.3", "1.2.3", Level.NONE, True),
+        ("1.2.3", "1.2.4", Level.PATCH, True),
+        ("1.2.3", "1.3.0", Level.PATCH, True),
+        ("1.2.3", "1.2.4", Level.MINOR, False),
+        ("1.2.3", "1.3.0", Level.MINOR, True),
+        ("1.2.3", "1.3.0", Level.MAJOR, False),
+        ("1.2.3", "2.0.0", Level.MAJOR, True),
+        ("1.2.3", "1.2.3", Level.PATCH, False),
+        ("1.2.3", "1.2.2", Level.NONE, False),
+    ],
+)
+def test_ingest_r6_version_must_rise_enough(old: str, new: str, required: Level, ok: bool) -> None:
+    """[INGEST-R6] VERSION이 변경 수준만큼 오르지 않으면 실패한다."""
+    assert (cc.check_version(old, new, required) is None) == ok
+
+
+def test_parse_version_rejects_malformed_text() -> None:
+    with pytest.raises(ValueError, match="VERSION"):
+        cc.parse_version("1.2")
+
+
+# --- git 기준과 비교 -------------------------------------------------------
+
+
+def git(repo: Path, *args: str) -> None:
+    command = ["git", "-C", str(repo), "-c", "user.name=t", "-c", "user.email=t@example.com"]
+    subprocess.run([*command, *args], check=True, capture_output=True)  # noqa: S603
+
+
+@pytest.fixture
+def repo(tmp_path: Path) -> Path:
+    (tmp_path / "schemas").mkdir()
+    (tmp_path / "schemas/E.avsc").write_text(OLD, encoding="utf-8")
+    (tmp_path / "VERSION").write_text("0.1.0\n", encoding="utf-8")
+    git(tmp_path, "init", "-q", "-b", "main")
+    git(tmp_path, "add", ".")
+    git(tmp_path, "commit", "-qm", "init")
+    return tmp_path
+
+
+def test_ingest_r6_compat_passes_when_nothing_changed(repo: Path) -> None:
+    """[INGEST-R6] 바뀐 것이 없으면 통과한다."""
+    assert cc.check_compat(repo, "main") == []
+
+
+def test_ingest_r6_breaking_change_needs_major_bump(repo: Path) -> None:
+    """[INGEST-R6] 깨지는 변경에 VERSION을 조금만 올리면 실패하고, major를 올리면 통과한다."""
+    (repo / "schemas/E.avsc").write_text(variant(drop_field="a"), encoding="utf-8")
+    (repo / "VERSION").write_text("0.2.0\n", encoding="utf-8")
+
+    problems = cc.check_compat(repo, "main")
+    assert len(problems) == 1
+    assert "schemas/E.avsc" in problems[0]
+
+    (repo / "VERSION").write_text("1.0.0\n", encoding="utf-8")
+    assert cc.check_compat(repo, "main") == []
+
+
+def test_ingest_r6_added_schema_needs_minor_bump(repo: Path) -> None:
+    """[INGEST-R6] 스키마를 추가하고 VERSION을 그대로 두면 실패한다."""
+    (repo / "schemas/F.avsc").write_text(OLD.replace('"E"', '"F"'), encoding="utf-8")
+    assert cc.check_compat(repo, "main") != []
+
+    (repo / "VERSION").write_text("0.2.0\n", encoding="utf-8")
+    assert cc.check_compat(repo, "main") == []
+
+
+def test_compat_is_skipped_when_base_ref_is_missing(repo: Path) -> None:
+    assert cc.check_compat(repo, "origin/main") == []
+
+
+# --- 구조 검사 -------------------------------------------------------------
+
+
+def test_check_schemas_reports_invalid_avro(tmp_path: Path) -> None:
+    (tmp_path / "schemas").mkdir()
+    (tmp_path / "schemas/Bad.avsc").write_text('{"type": "record"}', encoding="utf-8")
+    assert any("Bad.avsc" in p for p in cc.check_schemas(tmp_path))
+
+
+def test_check_topics_reports_bad_key_and_missing_schema(tmp_path: Path) -> None:
+    (tmp_path / "schemas").mkdir()
+    nullable = json.loads(OLD)
+    nullable["fields"].append({"name": "k", "type": ["null", "string"], "default": None})
+    (tmp_path / "schemas/E.avsc").write_text(json.dumps(nullable), encoding="utf-8")
+    (tmp_path / "topics.toml").write_text(
+        '[topics."t.nullable"]\nschema = "schemas/E.avsc"\nkey = "k"\n'
+        '[topics."t.nokey"]\nschema = "schemas/E.avsc"\nkey = "zzz"\n'
+        '[topics."t.noschema"]\nschema = "schemas/None.avsc"\nkey = "a"\n',
+        encoding="utf-8",
+    )
+
+    problems = cc.check_topics(tmp_path)
+
+    assert len(problems) == 3
+    assert any("t.nullable" in p for p in problems)
+    assert any("t.nokey" in p for p in problems)
+    assert any("t.noschema" in p for p in problems)
+
+
+def test_check_examples_reports_wrong_expectation(tmp_path: Path) -> None:
+    (tmp_path / "schemas").mkdir()
+    (tmp_path / "schemas/E.avsc").write_text(OLD, encoding="utf-8")
+    (tmp_path / "topics.toml").write_text(
+        '[topics."t.one"]\nschema = "schemas/E.avsc"\nkey = "a"\n', encoding="utf-8"
+    )
+    for kind in ("valid", "invalid"):
+        (tmp_path / f"examples/t.one/{kind}").mkdir(parents=True)
+    good = json.dumps({"a": "x", "t": "A"})
+    (tmp_path / "examples/t.one/valid/bad.json").write_text('{"a": 1, "t": "A"}', encoding="utf-8")
+    (tmp_path / "examples/t.one/invalid/good.json").write_text(good, encoding="utf-8")
+
+    problems = cc.check_examples(tmp_path)
+
+    assert len(problems) == 2
+
+
+def test_check_examples_requires_examples_for_every_topic(tmp_path: Path) -> None:
+    (tmp_path / "schemas").mkdir()
+    (tmp_path / "schemas/E.avsc").write_text(OLD, encoding="utf-8")
+    (tmp_path / "topics.toml").write_text(
+        '[topics."t.one"]\nschema = "schemas/E.avsc"\nkey = "a"\n', encoding="utf-8"
+    )
+    assert any("t.one" in p for p in cc.check_examples(tmp_path))
+
+
+def test_cli_runs_all_checks_on_this_repo(capsys: pytest.CaptureFixture[str]) -> None:
+    root = Path(__file__).resolve().parents[1]
+    assert cc.main(["--root", str(root), "--base", "origin/main"]) == 0
+    assert "통과" in capsys.readouterr().out

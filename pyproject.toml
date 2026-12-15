@@ -1,0 +1,22 @@
+[project]
+name = "etl-contracts-tools"
+version = "0.0.0"
+description = "계약(스키마) 검증 도구와 그 테스트. 배포 대상이 아니다."
+requires-python = ">=3.12"
+dependencies = ["avro>=1.12", "fastavro>=1.9"]
+
+[dependency-groups]
+dev = ["pytest>=8", "pytest-cov>=5", "mypy>=1.11", "ruff>=0.6"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests", ".claude/hooks/tests"]
+pythonpath = ["tools"]
+addopts = "--cov=tools --cov-branch --cov-report=term-missing --cov-fail-under=90"
+
+[tool.mypy]
+strict = true
+files = ["tools"]
+
+[[tool.mypy.overrides]]
+module = ["avro.*", "fastavro.*"]
+ignore_missing_imports = true

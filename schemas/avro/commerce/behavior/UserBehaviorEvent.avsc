@@ -1,0 +1,62 @@
+{
+  "type": "record",
+  "name": "UserBehaviorEvent",
+  "namespace": "etl.commerce.behavior.v1",
+  "doc": "커머스 사용자 행동 이벤트. 토픽 commerce.behavior.v1에 실리고 추가만 된다.",
+  "fields": [
+    {
+      "name": "event_id",
+      "type": { "type": "string", "logicalType": "uuid" },
+      "doc": "INGEST-R1: 이벤트마다 고유한 UUID. 재전송된 이벤트는 같은 값을 가지며 중복 제거의 기준이다."
+    },
+    {
+      "name": "event_type",
+      "type": {
+        "type": "enum",
+        "name": "BehaviorEventType",
+        "symbols": ["UNKNOWN", "VIEW", "CLICK", "ADD_TO_CART", "REMOVE_FROM_CART"],
+        "default": "UNKNOWN",
+        "doc": "INGEST-R4: 읽는 쪽 스키마에 없는 값은 UNKNOWN으로 읽힌다. 새 값은 끝에 추가한다."
+      },
+      "doc": "행동 종류."
+    },
+    {
+      "name": "occurred_at",
+      "type": { "type": "long", "logicalType": "timestamp-millis" },
+      "doc": "INGEST-R2: 행동이 실제로 일어난 시각(UTC, 밀리초). 이벤트 시간 처리의 기준이며 도착 시각과 다를 수 있다."
+    },
+    {
+      "name": "user_id",
+      "type": "string",
+      "doc": "INGEST-R3: 사용자 식별자. 토픽의 메시지 키로 쓴다."
+    },
+    {
+      "name": "session_id",
+      "type": "string",
+      "doc": "방문 세션 식별자."
+    },
+    {
+      "name": "product_id",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "대상 상품. 상품과 무관한 행동이면 null이다."
+    },
+    {
+      "name": "quantity",
+      "type": ["null", "int"],
+      "default": null,
+      "doc": "장바구니에 담거나 뺀 수량. 해당 없는 행동이면 null이다."
+    },
+    {
+      "name": "platform",
+      "type": {
+        "type": "enum",
+        "name": "Platform",
+        "symbols": ["UNKNOWN", "WEB", "IOS", "ANDROID"],
+        "default": "UNKNOWN"
+      },
+      "default": "UNKNOWN",
+      "doc": "이벤트를 보낸 클라이언트 종류."
+    }
+  ]
+}

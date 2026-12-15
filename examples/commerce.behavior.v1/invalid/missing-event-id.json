@@ -1,0 +1,9 @@
+{
+  "event_type": "VIEW",
+  "occurred_at": 1797292800000,
+  "user_id": "user-000001",
+  "session_id": "session-0001",
+  "product_id": null,
+  "quantity": null,
+  "platform": "WEB"
+}
