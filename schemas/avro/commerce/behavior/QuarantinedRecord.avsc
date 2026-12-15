@@ -1,0 +1,56 @@
+{
+  "type": "record",
+  "name": "QuarantinedRecord",
+  "namespace": "etl.commerce.behavior.dlq.v1",
+  "doc": "INGEST-R12: 처리에서 걸러 낸 행동 이벤트 한 건. 토픽 commerce.behavior.dlq.v1에 실린다. 원본을 찾아갈 위치와 걸러 낸 사유를 가진다.",
+  "fields": [
+    {
+      "name": "source_topic",
+      "type": "string",
+      "doc": "원본 메시지가 있던 토픽. 파티션, 오프셋과 함께 원본을 찾는 열쇠다."
+    },
+    {
+      "name": "source_partition",
+      "type": "int",
+      "doc": "원본 메시지의 파티션."
+    },
+    {
+      "name": "source_offset",
+      "type": "long",
+      "doc": "원본 메시지의 오프셋. 격리 토픽은 적어도 한 번 전달이라, 토픽·파티션·오프셋·잡이 같은 메시지는 같은 격리다."
+    },
+    {
+      "name": "source_timestamp",
+      "type": { "type": "long", "logicalType": "timestamp-millis" },
+      "doc": "원본 메시지의 Kafka 기록 시각(UTC, 밀리초). 지연과 미래 시각 판정의 기준이었던 값이다."
+    },
+    {
+      "name": "source_key",
+      "type": ["null", "bytes"],
+      "default": null,
+      "doc": "원본 메시지의 키 그대로. 해독할 수 없어 bronze에 남지 않는 메시지일 때만 채운다."
+    },
+    {
+      "name": "source_value",
+      "type": ["null", "bytes"],
+      "default": null,
+      "doc": "원본 메시지의 값 그대로. 해독할 수 없는 메시지일 때만 채운다. 나머지는 bronze의 행이 원본이다."
+    },
+    {
+      "name": "reason",
+      "type": "string",
+      "doc": "사유 코드(UNDECODABLE, MISSING_PRODUCT 등). 사유는 늘어나는데 enum에 값을 더하면 옛 소비자가 읽지 못하므로 문자열로 둔다."
+    },
+    {
+      "name": "detail",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "사람이 읽을 설명. 판정에 쓰지 않는다."
+    },
+    {
+      "name": "job",
+      "type": "string",
+      "doc": "격리한 잡의 이름. 어느 단계의 규칙에 걸렸는지 구분한다."
+    }
+  ]
+}

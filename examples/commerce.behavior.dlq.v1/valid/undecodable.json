@@ -1,0 +1,11 @@
+{
+  "source_topic": "commerce.behavior.v1",
+  "source_partition": 2,
+  "source_offset": 10482,
+  "source_timestamp": 1797292800000,
+  "source_key": "user-000001",
+  "source_value": "\u0000\u0000\u0000\u0000\u0001not-avroÿ",
+  "reason": "UNDECODABLE",
+  "detail": "등록된 스키마로 읽을 수 없다",
+  "job": "bronze-behavior"
+}
