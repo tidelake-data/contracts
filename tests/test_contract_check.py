@@ -237,6 +237,72 @@ def test_check_examples_requires_examples_for_every_topic(tmp_path: Path) -> Non
     assert any("t.one" in p for p in cc.check_examples(tmp_path))
 
 
+# --- 테이블 ----------------------------------------------------------------
+
+TABLE_SCHEMA = {
+    "type": "record",
+    "name": "G",
+    "fields": [
+        {"name": "k1", "type": "string"},
+        {"name": "k2", "type": "long"},
+        {"name": "v", "type": ["null", "long"], "default": None},
+    ],
+}
+
+
+def table_repo(root: Path, tables: str) -> Path:
+    (root / "schemas").mkdir()
+    (root / "schemas/G.avsc").write_text(json.dumps(TABLE_SCHEMA), encoding="utf-8")
+    (root / "tables.toml").write_text(tables, encoding="utf-8")
+    return root
+
+
+def test_gold_r13_table_needs_schema_and_non_null_keys(tmp_path: Path) -> None:
+    """[GOLD-R13] 테이블은 스키마가 있고, 키 필드가 스키마에 있으며 null이 될 수 없어야 한다."""
+    root = table_repo(
+        tmp_path,
+        '[tables."g.noschema"]\nschema = "schemas/None.avsc"\nkey = ["k1"]\n'
+        '[tables."g.unknown"]\nschema = "schemas/G.avsc"\nkey = ["k1", "zzz"]\n'
+        '[tables."g.nullable"]\nschema = "schemas/G.avsc"\nkey = ["k1", "v"]\n'
+        '[tables."g.nokey"]\nschema = "schemas/G.avsc"\n'
+        '[tables."g.emptykey"]\nschema = "schemas/G.avsc"\nkey = []\n',
+    )
+
+    problems = cc.check_tables(root)
+
+    assert len(problems) == 5
+    for name in ("g.noschema", "g.unknown", "g.nullable", "g.nokey", "g.emptykey"):
+        assert any(name in p for p in problems)
+
+
+def test_gold_r13_table_with_valid_keys_is_accepted(tmp_path: Path) -> None:
+    """[GOLD-R13] 키가 모두 스키마에 있고 null이 될 수 없는 테이블은 통과한다."""
+    root = table_repo(tmp_path, '[tables."g.ok"]\nschema = "schemas/G.avsc"\nkey = ["k1", "k2"]\n')
+    assert cc.check_tables(root) == []
+
+
+def test_gold_r13_repo_without_tables_file_passes(tmp_path: Path) -> None:
+    """[GOLD-R13] tables.toml이 없는 레포는 테이블 검사를 통과한다."""
+    assert cc.check_tables(tmp_path) == []
+
+
+def test_gold_r13_table_examples_are_checked_like_topics(tmp_path: Path) -> None:
+    """[GOLD-R13] 테이블의 예시도 valid는 통과하고 invalid는 거부돼야 한다."""
+    root = table_repo(tmp_path, '[tables."g.ok"]\nschema = "schemas/G.avsc"\nkey = ["k1"]\n')
+    assert any("g.ok" in p for p in cc.check_examples(root))
+
+    for kind in ("valid", "invalid"):
+        (root / f"examples/g.ok/{kind}").mkdir(parents=True)
+    good = json.dumps({"k1": "a", "k2": 1, "v": None})
+    (root / "examples/g.ok/valid/bad.json").write_text('{"k1": "a", "k2": "x"}', encoding="utf-8")
+    (root / "examples/g.ok/invalid/good.json").write_text(good, encoding="utf-8")
+    assert len(cc.check_examples(root)) == 2
+
+    (root / "examples/g.ok/valid/bad.json").write_text(good, encoding="utf-8")
+    (root / "examples/g.ok/invalid/good.json").write_text('{"k1": null}', encoding="utf-8")
+    assert cc.check_examples(root) == []
+
+
 def test_cli_runs_all_checks_on_this_repo(capsys: pytest.CaptureFixture[str]) -> None:
     root = Path(__file__).resolve().parents[1]
     assert cc.main(["--root", str(root), "--base", "origin/main"]) == 0

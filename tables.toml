@@ -1,0 +1,17 @@
+# 테이블과 스키마의 연결. key는 한 행을 가리키는 필드들이고, 테이블은 키마다 최신 값 하나를 가진다(GOLD-R6).
+# 스키마의 필드 순서가 Iceberg와 ClickHouse의 컬럼 순서다(GOLD-R13). 레지스트리에는 등록하지 않는다.
+
+[tables."gold.behavior_counts_1m"]
+schema = "schemas/avro/commerce/behavior/BehaviorCount1m.avsc"
+key = ["window_start", "event_type", "platform"]
+description = "1분 구간마다 행동 종류와 플랫폼별 이벤트 건수(GOLD-R2)."
+
+[tables."gold.product_activity_1m"]
+schema = "schemas/avro/commerce/behavior/ProductActivity1m.avsc"
+key = ["window_start", "product_id"]
+description = "1분 구간마다 상품별 행동 종류별 건수와 담은·뺀 수량(GOLD-R3)."
+
+[tables."gold.session_funnel"]
+schema = "schemas/avro/commerce/behavior/SessionFunnel.avsc"
+key = ["session_id"]
+description = "세션마다 이벤트 수와 조회·클릭·담기에 처음 도달한 시각(GOLD-R4)."

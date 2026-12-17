@@ -1,0 +1,46 @@
+{
+  "type": "record",
+  "name": "SessionFunnel",
+  "namespace": "etl.commerce.behavior.gold.v1",
+  "doc": "GOLD-R4: 테이블 gold.session_funnel의 한 행. 세션 하나가 조회, 클릭, 담기 가운데 어디까지 갔는지를 가진다. 키는 session_id다.",
+  "fields": [
+    {
+      "name": "session_id",
+      "type": "string",
+      "doc": "세션 식별자. 키다."
+    },
+    {
+      "name": "event_count",
+      "type": "long",
+      "doc": "이 세션에 반영된 이벤트 수. 같은 키에서 큰 값이 최신이고, ClickHouse 사본은 이 값으로 최신 행을 가린다(GOLD-R11)."
+    },
+    {
+      "name": "first_event_at",
+      "type": { "type": "long", "logicalType": "timestamp-millis" },
+      "doc": "세션에서 가장 이른 발생 시각(UTC, 밀리초). 늦게 도착한 이벤트가 더 이르면 당겨진다."
+    },
+    {
+      "name": "last_event_at",
+      "type": { "type": "long", "logicalType": "timestamp-millis" },
+      "doc": "세션에서 가장 늦은 발생 시각(UTC, 밀리초). first_event_at과의 차이가 세션의 길이다."
+    },
+    {
+      "name": "first_view_at",
+      "type": ["null", { "type": "long", "logicalType": "timestamp-millis" }],
+      "default": null,
+      "doc": "처음 조회한 발생 시각. 조회가 없는 세션은 null이다. null이 아닌 세션의 수가 전환율의 분모다."
+    },
+    {
+      "name": "first_click_at",
+      "type": ["null", { "type": "long", "logicalType": "timestamp-millis" }],
+      "default": null,
+      "doc": "처음 클릭한 발생 시각. 클릭이 없는 세션은 null이다."
+    },
+    {
+      "name": "first_add_to_cart_at",
+      "type": ["null", { "type": "long", "logicalType": "timestamp-millis" }],
+      "default": null,
+      "doc": "처음 장바구니에 담은 발생 시각. 담기가 없는 세션은 null이다."
+    }
+  ]
+}

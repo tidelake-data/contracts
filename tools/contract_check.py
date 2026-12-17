@@ -3,7 +3,7 @@
 
     uv run python tools/contract_check.py [--base origin/main]
 
-- 스키마가 유효한 Avro인지, 토픽 정의가 스키마와 맞는지, 예시가 기대대로 검증되는지 본다.
+- 스키마가 유효한 Avro인지, 토픽·테이블 정의가 스키마와 맞는지, 예시가 기대대로 검증되는지 본다.
 - 기준 브랜치와 비교해 스키마 변경 수준(깨짐·추가·설명)을 판정하고 VERSION이 그만큼 올랐는지 본다.
 
 판정 규칙은 git을 모르는 순수 함수로 두고, git에서 읽는 부분만 따로 둔다.
@@ -164,13 +164,35 @@ def check_schemas(root: Path) -> list[str]:
     return problems
 
 
-def _topics(root: Path) -> dict[str, dict[str, Any]]:
-    path = root / "topics.toml"
+def _entries(root: Path, section: str) -> dict[str, dict[str, Any]]:
+    """<section>.toml의 [<section>.<이름>] 표를 읽는다. 파일이 없으면 비어 있다."""
+    path = root / f"{section}.toml"
     if not path.is_file():
         return {}
     with path.open("rb") as handle:
-        topics: dict[str, dict[str, Any]] = tomllib.load(handle).get("topics", {})
-    return topics
+        entries: dict[str, dict[str, Any]] = tomllib.load(handle).get(section, {})
+    return entries
+
+
+def _topics(root: Path) -> dict[str, dict[str, Any]]:
+    return _entries(root, "topics")
+
+
+def _tables(root: Path) -> dict[str, dict[str, Any]]:
+    return _entries(root, "tables")
+
+
+def _key_problems(label: str, schema_path: Path, keys: list[str]) -> list[str]:
+    """키 필드가 스키마에 있고 null이 될 수 없는지 본다."""
+    fields = {f["name"]: f for f in json.loads(schema_path.read_text("utf-8"))["fields"]}
+    problems: list[str] = []
+    for name in keys:
+        key = fields.get(name)
+        if key is None:
+            problems.append(f"{label}: 키 필드 {name}가 스키마에 없다.")
+        elif isinstance(key["type"], list) and "null" in key["type"]:
+            problems.append(f"{label}: 키 필드 {name}가 null이 될 수 있다.")
+    return problems
 
 
 def check_topics(root: Path) -> list[str]:
@@ -184,14 +206,26 @@ def check_topics(root: Path) -> list[str]:
         if not schema_path.is_file():
             problems.append(f"토픽 {topic}: 스키마 파일이 없다({meta['schema']}).")
             continue
-        if "key" not in meta:
+        if "key" in meta:
+            problems.extend(_key_problems(f"토픽 {topic}", schema_path, [meta["key"]]))
+    return problems
+
+
+def check_tables(root: Path) -> list[str]:
+    """GOLD-R13: 테이블의 스키마가 있고, 키 필드가 있으며 null이 될 수 없는지 본다.
+
+    테이블은 키마다 최신 값 하나를 가지므로(GOLD-R6) 키가 없는 테이블은 받지 않는다.
+    """
+    problems: list[str] = []
+    for table, meta in _tables(root).items():
+        schema_path = root / meta["schema"]
+        if not schema_path.is_file():
+            problems.append(f"테이블 {table}: 스키마 파일이 없다({meta['schema']}).")
             continue
-        fields = {f["name"]: f for f in json.loads(schema_path.read_text("utf-8"))["fields"]}
-        key = fields.get(meta["key"])
-        if key is None:
-            problems.append(f"토픽 {topic}: 키 필드 {meta['key']}가 스키마에 없다.")
-        elif isinstance(key["type"], list) and "null" in key["type"]:
-            problems.append(f"토픽 {topic}: 키 필드 {meta['key']}가 null이 될 수 있다.")
+        keys = meta.get("key", [])
+        if not keys:
+            problems.append(f"테이블 {table}: 키 필드가 하나 이상 있어야 한다.")
+        problems.extend(_key_problems(f"테이블 {table}", schema_path, keys))
     return problems
 
 
@@ -238,17 +272,21 @@ def validate_datum(schema: dict[str, Any], datum: Any) -> list[str]:
 
 
 def check_examples(root: Path) -> list[str]:
-    """INGEST-R5: 토픽마다 valid 예시는 통과하고 invalid 예시는 거부되는지 본다."""
+    """INGEST-R5, GOLD-R13: 토픽과 테이블의 valid 예시는 통과하고 invalid 예시는 거부되는지 본다."""
+    targets = [
+        *((f"토픽 {name}", name, meta) for name, meta in _topics(root).items()),
+        *((f"테이블 {name}", name, meta) for name, meta in _tables(root).items()),
+    ]
     problems: list[str] = []
-    for topic, meta in _topics(root).items():
+    for label, name, meta in targets:
         schema_path = root / meta["schema"]
         if not schema_path.is_file():
             continue
         schema = json.loads(schema_path.read_text(encoding="utf-8"))
-        valid = sorted((root / "examples" / topic / "valid").glob("*.json"))
-        invalid = sorted((root / "examples" / topic / "invalid").glob("*.json"))
+        valid = sorted((root / "examples" / name / "valid").glob("*.json"))
+        invalid = sorted((root / "examples" / name / "invalid").glob("*.json"))
         if not valid or not invalid:
-            problems.append(f"토픽 {topic}: valid와 invalid 예시가 각각 하나 이상 있어야 한다.")
+            problems.append(f"{label}: valid와 invalid 예시가 각각 하나 이상 있어야 한다.")
         for path in valid:
             found = validate_datum(schema, json.loads(path.read_text(encoding="utf-8")))
             if found:
@@ -268,6 +306,7 @@ def main(argv: list[str] | None = None) -> int:
     problems = [
         *check_schemas(args.root),
         *check_topics(args.root),
+        *check_tables(args.root),
         *check_examples(args.root),
         *check_compat(args.root, args.base),
     ]
