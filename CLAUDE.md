@@ -1,6 +1,6 @@
 # etl-contracts
 
-레포 사이의 유일한 결합 지점이다. Avro 스키마, 토픽 정의, 예시 메시지와 이를 검사하는 도구를 둔다.
+레포 사이의 유일한 결합 지점이다. Avro 스키마, 토픽과 테이블 정의, 예시와 이를 검사하는 도구를 둔다.
 다른 레포는 이 레포의 버전만 참조한다. 요구사항과 추적 색인은 메인 레포(`../../docs/capabilities/`, `../../docs/trace/`)에 있다.
 
 ## 구조
@@ -9,7 +9,8 @@
 | --- | --- |
 | `schemas/avro/<도메인>/<묶음>/<레코드>.avsc` | Avro 스키마. 네임스페이스 끝에 `v<n>`을 둔다 |
 | `topics.toml` | 토픽 이름, 스키마, 메시지 키 필드 |
-| `examples/<토픽>/valid`, `invalid` | 통과해야 하는 예시와 거부돼야 하는 예시 |
+| `tables.toml` | 테이블 이름, 스키마, 키 필드들. 스키마의 필드 순서가 테이블의 컬럼 순서다(GOLD-R13) |
+| `examples/<토픽 또는 테이블>/valid`, `invalid` | 통과해야 하는 예시와 거부돼야 하는 예시 |
 | `VERSION` | 계약 묶음 버전(major.minor.patch) |
 | `tools/contract_check.py` | 구조 검사와 호환성·버전 검사 |
 | `tools/register_schemas.py` | 토픽의 값 스키마를 레지스트리의 `<토픽>-value`에 등록(멱등) |
@@ -20,7 +21,7 @@
 ```bash
 uv run pytest                                   # 테스트와 커버리지 하한 검사
 uv run mypy && ruff check . && ruff format --check .
-uv run python tools/contract_check.py           # 스키마·토픽·예시 + origin/main 대비 호환성·VERSION
+uv run python tools/contract_check.py           # 스키마·토픽·테이블·예시 + origin/main 대비 호환성·VERSION
 python3 .claude/harness/check.py                # 하네스 배포 파일이 고쳐지지 않았는지
 uv run python tools/register_schemas.py         # 레지스트리에 등록(환경변수는 .env.example)
 ```
@@ -38,6 +39,7 @@ uv run python tools/register_schemas.py         # 레지스트리에 등록(환�
 - 스키마를 추가하거나 바꾸면 valid·invalid 예시를 같이 고친다. 요구사항을 검증하는 테스트는 설명에 `[INGEST-R1]`처럼 ID를 적는다.
 - 필드의 `doc`에는 그 필드가 왜 있는지 쓴다. 근거가 요구사항이면 ID를 적는다.
 - 토픽 이름은 `<도메인>.<묶음>.v<n>`이다. 메시지 키 필드는 null이 될 수 없다.
+- 테이블 이름은 `<계층>.<테이블>`이다. 키 필드는 하나 이상이고 null이 될 수 없다. 테이블 스키마는 레지스트리에 등록하지 않는다.
 - 스키마는 이 레포의 등록 도구로만 레지스트리에 들어간다. 생산자는 등록하지 않는다(INGEST-R7, R8).
 
 ## 작업 규칙

@@ -1,0 +1,28 @@
+{
+  "type": "record",
+  "name": "BehaviorCount1m",
+  "namespace": "etl.commerce.behavior.gold.v1",
+  "doc": "GOLD-R2: 테이블 gold.behavior_counts_1m의 한 행. 1분 구간 하나에서 행동 종류와 플랫폼이 같은 이벤트의 건수다. 키는 window_start, event_type, platform이다.",
+  "fields": [
+    {
+      "name": "window_start",
+      "type": { "type": "long", "logicalType": "timestamp-millis" },
+      "doc": "구간의 시작(UTC, 밀리초, 분 단위로 내림). 이벤트의 발생 시각이 속한 1분이다. 키의 일부다."
+    },
+    {
+      "name": "event_type",
+      "type": "string",
+      "doc": "행동 종류(VIEW, CLICK 등). 종류가 늘 때 enum에 값을 더하면 옛 소비자가 읽지 못하므로 문자열로 둔다. 키의 일부다."
+    },
+    {
+      "name": "platform",
+      "type": "string",
+      "doc": "이벤트가 발생한 플랫폼(WEB, IOS 등). event_type과 같은 이유로 문자열이다. 키의 일부다."
+    },
+    {
+      "name": "event_count",
+      "type": "long",
+      "doc": "이 키에 반영된 이벤트 수. 늦은 이벤트가 오면 늘어난 값으로 다시 나오므로(GOLD-R5) 같은 키에서 큰 값이 최신이고, ClickHouse 사본은 이 값으로 최신 행을 가린다(GOLD-R11)."
+    }
+  ]
+}
