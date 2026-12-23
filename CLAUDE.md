@@ -10,6 +10,7 @@
 | `schemas/avro/<도메인>/<묶음>/<레코드>.avsc` | Avro 스키마. 네임스페이스 끝에 `v<n>`을 둔다 |
 | `topics.toml` | 토픽 이름, 스키마, 메시지 키 필드 |
 | `tables.toml` | 테이블 이름, 스키마, 키 필드들. 스키마의 필드 순서가 테이블의 컬럼 순서다(GOLD-R13) |
+| `sources.toml` | 원천 DB 테이블의 컬럼(이름, PostgreSQL 타입, null 허용), 기본 키, 변경을 싣는 토픽. 컬럼 순서가 토픽 스키마의 앞쪽 필드 순서다(CDC-R3) |
 | `examples/<토픽 또는 테이블>/valid`, `invalid` | 통과해야 하는 예시와 거부돼야 하는 예시 |
 | `VERSION` | 계약 묶음 버전(major.minor.patch) |
 | `tools/contract_check.py` | 구조 검사와 호환성·버전 검사 |

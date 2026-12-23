@@ -8,3 +8,8 @@ description = "사용자 행동 이벤트(조회, 클릭, 장바구니). 같은 
 [topics."commerce.behavior.dlq.v1"]
 schema = "schemas/avro/commerce/behavior/QuarantinedRecord.avsc"
 description = "걸러 낸 행동 이벤트(DLQ). 해독 불가, 규칙 위반, 지연. 순서가 필요 없어 메시지 키가 없다."
+
+[topics."commerce.cdc.products.v1"]
+schema = "schemas/avro/commerce/cdc/ProductChange.avsc"
+key = "product_id"
+description = "원천 테이블 products의 변경(삽입, 수정, 삭제). 같은 상품의 변경은 같은 파티션에 원천의 커밋 순서대로 들어간다."
