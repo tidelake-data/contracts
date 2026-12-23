@@ -3,7 +3,8 @@
 
     uv run python tools/contract_check.py [--base origin/main]
 
-- 스키마가 유효한 Avro인지, 토픽·테이블 정의가 스키마와 맞는지, 예시가 기대대로 검증되는지 본다.
+- 스키마가 유효한 Avro인지, 토픽·테이블·원천 테이블 정의가 스키마와 맞는지 본다.
+- 예시가 기대대로 검증되는지 본다.
 - 기준 브랜치와 비교해 스키마 변경 수준(깨짐·추가·설명)을 판정하고 VERSION이 그만큼 올랐는지 본다.
 
 판정 규칙은 git을 모르는 순수 함수로 두고, git에서 읽는 부분만 따로 둔다.
@@ -229,6 +230,54 @@ def check_tables(root: Path) -> list[str]:
     return problems
 
 
+def _sources(root: Path) -> dict[str, dict[str, Any]]:
+    return _entries(root, "sources")
+
+
+# 변경 수집 커넥터가 컬럼 뒤에 붙이는 필드(CDC-R3). 스키마의 끝에 이 순서로 있어야 한다.
+CHANGE_METADATA = ["op", "source_lsn", "source_ts_ms"]
+
+
+def _nullable(kind: Any) -> bool:
+    return isinstance(kind, list) and "null" in kind
+
+
+def _source_problems(source: str, meta: dict[str, Any], root: Path) -> list[str]:
+    topic = _topics(root).get(meta["topic"])
+    if topic is None:
+        return [f"원천 {source}: 싣는 토픽 {meta['topic']}가 topics.toml에 없다."]
+    schema_path = root / topic["schema"]
+    if not schema_path.is_file():
+        return [f"원천 {source}: 토픽의 스키마 파일이 없다({topic['schema']})."]
+    problems: list[str] = []
+    if meta["primary_key"] != [topic.get("key")]:
+        problems.append(f"원천 {source}: 기본 키가 토픽의 메시지 키({topic.get('key')})와 다르다.")
+    columns: list[dict[str, Any]] = meta["columns"]
+    fields = json.loads(schema_path.read_text("utf-8"))["fields"]
+    expected = [*(column["name"] for column in columns), *CHANGE_METADATA]
+    if [field["name"] for field in fields] != expected:
+        problems.append(
+            f"원천 {source}: 스키마의 필드가 컬럼과 변경 정보의 순서와 다르다"
+            f"({', '.join(expected)})."
+        )
+        return problems
+    for column, field in zip(columns, fields, strict=False):
+        if column["nullable"] != _nullable(field["type"]):
+            problems.append(f"원천 {source}: 컬럼 {column['name']}의 null 허용이 스키마와 다르다.")
+    return problems
+
+
+def check_sources(root: Path) -> list[str]:
+    """CDC-R3: 원천 테이블의 컬럼이 싣는 토픽의 스키마와 이름·순서·null 허용까지 대응하는지 본다.
+
+    커넥터는 컬럼 순서대로 값을 쓰고 소비자는 스키마로 읽는다. 어긋나면 값이 다른 필드로 읽힌다.
+    """
+    problems: list[str] = []
+    for source, meta in _sources(root).items():
+        problems.extend(_source_problems(source, meta, root))
+    return problems
+
+
 def _is_bytes(kind: Any) -> bool:
     return kind == "bytes" or (isinstance(kind, list) and "bytes" in kind)
 
@@ -307,6 +356,7 @@ def main(argv: list[str] | None = None) -> int:
         *check_schemas(args.root),
         *check_topics(args.root),
         *check_tables(args.root),
+        *check_sources(args.root),
         *check_examples(args.root),
         *check_compat(args.root, args.base),
     ]

@@ -1,0 +1,11 @@
+{
+  "product_id": "product-000042",
+  "name": "상품 42",
+  "category": "books",
+  "price": 15000,
+  "status": "HIDDEN",
+  "updated_at": "2026-12-23T03:05:00.000000Z",
+  "op": "d",
+  "source_lsn": 26843900,
+  "source_ts_ms": 1798167900000
+}

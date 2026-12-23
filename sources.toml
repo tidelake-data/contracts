@@ -1,0 +1,16 @@
+# 원천 DB 테이블과 그 변경을 싣는 토픽의 연결(CDC-R3). 이름은 <DB>.<스키마>.<테이블>이다.
+# columns의 순서가 테이블의 컬럼 순서이고, 토픽 스키마의 앞쪽 필드와 이름·순서가 같아야 한다.
+# type은 PostgreSQL의 타입이다. 테이블을 만드는 쪽(infra)이 이 정의와 같은지 검사한다.
+
+[sources."commerce.public.products"]
+topic = "commerce.cdc.products.v1"
+primary_key = ["product_id"]
+description = "상품. 서비스가 쓰는 테이블이고 행이 수정되고 삭제된다."
+columns = [
+  { name = "product_id", type = "text", nullable = false },
+  { name = "name", type = "text", nullable = false },
+  { name = "category", type = "text", nullable = false },
+  { name = "price", type = "bigint", nullable = false },
+  { name = "status", type = "text", nullable = false },
+  { name = "updated_at", type = "timestamptz", nullable = false },
+]

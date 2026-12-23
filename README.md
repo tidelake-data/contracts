@@ -10,6 +10,11 @@
 | --- | --- | --- |
 | `commerce.behavior.v1` | `schemas/avro/commerce/behavior/UserBehaviorEvent.avsc` | `user_id` |
 | `commerce.behavior.dlq.v1` | `schemas/avro/commerce/behavior/QuarantinedRecord.avsc` | 없음 |
+| `commerce.cdc.products.v1` | `schemas/avro/commerce/cdc/ProductChange.avsc` | `product_id` |
+
+| 원천 테이블 | 싣는 토픽 | 기본 키 |
+| --- | --- | --- |
+| `commerce.public.products` | `commerce.cdc.products.v1` | `product_id` |
 
 | 테이블 | 스키마 | 키 |
 | --- | --- | --- |
@@ -46,6 +51,7 @@ uv run python tools/contract_check.py
 | --- | --- |
 | `schemas/avro/<도메인>/<묶음>/<레코드>.avsc` | Avro 스키마 |
 | `topics.toml`, `tables.toml` | 토픽과 테이블의 이름, 스키마, 키 |
+| `sources.toml` | 원천 DB 테이블의 컬럼, 기본 키, 변경을 싣는 토픽 |
 | `examples/<토픽 또는 테이블>/valid`, `invalid` | 통과해야 하는 예시와 거부돼야 하는 예시 |
 | `tools/contract_check.py` | 구조 검사와 호환성·버전 검사 |
 | `tools/register_schemas.py` | 토픽의 값 스키마를 스키마 레지스트리에 등록(다시 실행해도 결과가 같다) |
