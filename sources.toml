@@ -14,3 +14,30 @@ columns = [
   { name = "status", type = "text", nullable = false },
   { name = "updated_at", type = "timestamptz", nullable = false },
 ]
+
+[sources."commerce.public.customers"]
+topic = "commerce.cdc.customers.v1"
+primary_key = ["customer_id"]
+description = "회원. 이름과 연락처 같은 개인 정보는 두지 않는다. 행이 수정되고 삭제된다."
+columns = [
+  { name = "customer_id", type = "text", nullable = false },
+  { name = "grade", type = "text", nullable = false },
+  { name = "region", type = "text", nullable = false },
+  { name = "status", type = "text", nullable = false },
+  { name = "updated_at", type = "timestamptz", nullable = false },
+]
+
+[sources."commerce.public.orders"]
+topic = "commerce.cdc.orders.v1"
+primary_key = ["order_id"]
+description = "주문. 주문 하나가 상품 하나를 가리킨다. 회원과 상품에 외래 키 제약을 두지 않는다."
+columns = [
+  { name = "order_id", type = "text", nullable = false },
+  { name = "customer_id", type = "text", nullable = false },
+  { name = "product_id", type = "text", nullable = false },
+  { name = "quantity", type = "bigint", nullable = false },
+  { name = "amount", type = "bigint", nullable = false },
+  { name = "status", type = "text", nullable = false },
+  { name = "ordered_at", type = "timestamptz", nullable = false },
+  { name = "updated_at", type = "timestamptz", nullable = false },
+]

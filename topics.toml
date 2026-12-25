@@ -13,3 +13,13 @@ description = "걸러 낸 행동 이벤트(DLQ). 해독 불가, 규칙 위반, �
 schema = "schemas/avro/commerce/cdc/ProductChange.avsc"
 key = "product_id"
 description = "원천 테이블 products의 변경(삽입, 수정, 삭제). 같은 상품의 변경은 같은 파티션에 원천의 커밋 순서대로 들어간다."
+
+[topics."commerce.cdc.customers.v1"]
+schema = "schemas/avro/commerce/cdc/CustomerChange.avsc"
+key = "customer_id"
+description = "원천 테이블 customers의 변경(삽입, 수정, 삭제). 같은 회원의 변경은 같은 파티션에 원천의 커밋 순서대로 들어간다."
+
+[topics."commerce.cdc.orders.v1"]
+schema = "schemas/avro/commerce/cdc/OrderChange.avsc"
+key = "order_id"
+description = "원천 테이블 orders의 변경(삽입, 수정, 삭제). 같은 주문의 변경은 같은 파티션에 원천의 커밋 순서대로 들어간다."

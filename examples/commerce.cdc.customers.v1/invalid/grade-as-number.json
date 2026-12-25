@@ -1,0 +1,10 @@
+{
+  "customer_id": "customer-000007",
+  "grade": 3,
+  "region": "seoul",
+  "status": "ACTIVE",
+  "updated_at": "2026-12-24T01:00:00.000000Z",
+  "op": "u",
+  "source_lsn": 30000500,
+  "source_ts_ms": 1798246860000
+}

@@ -1,0 +1,66 @@
+{
+  "type": "record",
+  "name": "OrderChange",
+  "namespace": "etl.commerce.cdc.v1",
+  "doc": "CDC-R3: 원천 테이블 commerce.public.orders의 변경 한 건. 삽입·수정은 바뀐 뒤의 행, 삭제는 지워지기 전의 행을 싣는다. 앞의 필드 여덟은 테이블의 컬럼과 이름·순서가 같고(sources.toml), 뒤의 셋은 변경 수집 커넥터가 붙인다. 커넥터는 이 스키마의 필드 순서대로 값을 쓴다.",
+  "fields": [
+    {
+      "name": "order_id",
+      "type": "string",
+      "doc": "주문의 기본 키. 토픽의 메시지 키라서 같은 주문의 변경은 같은 파티션에 순서대로 들어간다."
+    },
+    {
+      "name": "customer_id",
+      "type": "string",
+      "doc": "주문한 회원. customers의 기본 키와 같은 값이다. 원천에 외래 키 제약이 없어 그 회원이 지워진 뒤에도 주문은 남는다."
+    },
+    {
+      "name": "product_id",
+      "type": "string",
+      "doc": "주문한 상품. products의 기본 키와 같은 값이다. 주문 하나는 상품 하나를 가리킨다."
+    },
+    {
+      "name": "quantity",
+      "type": "long",
+      "doc": "주문 수량. 원천 컬럼은 bigint다. 숫자 타입을 하나로 두어 커넥터와 소비자의 타입 대응을 늘리지 않는다."
+    },
+    {
+      "name": "amount",
+      "type": "long",
+      "doc": "주문 금액(원 단위 정수). 주문할 때의 가격에 수량을 곱한 값이라 상품의 가격이 바뀌어도 그대로다."
+    },
+    {
+      "name": "status",
+      "type": "string",
+      "doc": "주문 상태(CREATED, PAID, SHIPPED, CANCELLED). 값이 늘어도 옛 소비자가 읽도록 enum이 아니라 문자열이다."
+    },
+    {
+      "name": "ordered_at",
+      "type": "string",
+      "doc": "주문한 시각(ISO-8601, UTC). 원천 컬럼은 timestamptz이고 커넥터가 문자열로 내보낸다. 수정해도 바뀌지 않는다."
+    },
+    {
+      "name": "updated_at",
+      "type": "string",
+      "doc": "원천에서 행을 마지막으로 고친 시각(ISO-8601, UTC). 원천 컬럼은 timestamptz이고 커넥터가 문자열로 내보낸다."
+    },
+    {
+      "name": "op",
+      "type": ["null", "string"],
+      "default": null,
+      "doc": "변경의 종류. c(삽입), u(수정), d(삭제), r(커넥터가 처음 뜰 때 읽은 기존 행)이다. 소비자는 d면 그 키의 행을 지운다."
+    },
+    {
+      "name": "source_lsn",
+      "type": ["null", "long"],
+      "default": null,
+      "doc": "원천 트랜잭션 로그에서 이 변경의 위치(LSN). 같은 키에서 큰 값이 나중 변경이다. 소비자가 다시 온 옛 변경을 가려내는 데 쓴다."
+    },
+    {
+      "name": "source_ts_ms",
+      "type": ["null", "long"],
+      "default": null,
+      "doc": "원천에서 변경이 커밋된 시각(UTC, 밀리초). 원천에서 silver까지의 지연을 재고 bronze를 날짜로 나누는 데 쓴다."
+    }
+  ]
+}

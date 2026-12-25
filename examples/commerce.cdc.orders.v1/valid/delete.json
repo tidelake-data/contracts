@@ -1,0 +1,13 @@
+{
+  "order_id": "order-000123",
+  "customer_id": "customer-000007",
+  "product_id": "product-000042",
+  "quantity": 2,
+  "amount": 30000,
+  "status": "CANCELLED",
+  "ordered_at": "2026-12-24T01:10:00.000000Z",
+  "updated_at": "2026-12-24T01:20:00.000000Z",
+  "op": "d",
+  "source_lsn": 30002400,
+  "source_ts_ms": 1798248000000
+}

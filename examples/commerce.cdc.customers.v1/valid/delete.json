@@ -1,0 +1,10 @@
+{
+  "customer_id": "customer-000007",
+  "grade": "GOLD",
+  "region": "seoul",
+  "status": "WITHDRAWN",
+  "updated_at": "2026-12-24T01:05:00.000000Z",
+  "op": "d",
+  "source_lsn": 30000900,
+  "source_ts_ms": 1798247100000
+}
