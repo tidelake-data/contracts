@@ -46,6 +46,8 @@ def test_ingest_r7_every_topic_maps_to_its_value_subject() -> None:
         "commerce.behavior.v1-value",
         "commerce.behavior.dlq.v1-value",
         "commerce.cdc.products.v1-value",
+        "commerce.cdc.customers.v1-value",
+        "commerce.cdc.orders.v1-value",
     }
     assert by_subject["commerce.behavior.v1-value"]["name"] == "UserBehaviorEvent"
 
