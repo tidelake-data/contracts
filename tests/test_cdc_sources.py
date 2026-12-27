@@ -219,6 +219,51 @@ def test_cdc_r3_examples_are_judged_by_the_schema(expected: Expected, kind: str)
         assert (problems == []) is (kind == "valid")
 
 
+NEW_COLUMN = "memo"
+
+
+def with_new_column(expected: Expected, field: dict[str, Any]) -> str:
+    """테이블 컬럼의 끝, 변경 정보 앞에 필드 하나를 더한 스키마(원천에 컬럼을 더할 때의 모양)."""
+    changed = schema(expected)
+    position = len(expected.columns)
+    changed["fields"] = [*changed["fields"][:position], field, *changed["fields"][position:]]
+    return json.dumps(changed, ensure_ascii=False)
+
+
+def add_source_column(root: Path, expected: Expected, nullable: bool) -> None:
+    lines = (root / "sources.toml").read_text("utf-8").splitlines()
+    start = lines.index(f'[sources."{expected.source}"]')
+    last = next(i for i in range(start, len(lines)) if 'name = "updated_at"' in lines[i])
+    column = f'  {{ name = "{NEW_COLUMN}", type = "text", nullable = {str(nullable).lower()} }},'
+    lines.insert(last + 1, column)
+    (root / "sources.toml").write_text("\n".join(lines) + "\n", "utf-8")
+
+
+@each_source
+def test_cdcops_r7_adding_a_nullable_column_is_minor(expected: Expected, tmp_path: Path) -> None:
+    """[CDCOPS-R7] null 허용 컬럼(기본값 null인 필드)을 더하면 minor이고 원천 정의와 맞는다."""
+    old = (ROOT / expected.schema_path).read_text("utf-8")
+    new = with_new_column(
+        expected,
+        {"name": NEW_COLUMN, "type": ["null", "string"], "default": None, "doc": "더한 컬럼."},
+    )
+    root = copy_of_contract(tmp_path)
+    (root / expected.schema_path).write_text(new, "utf-8")
+    add_source_column(root, expected, nullable=True)
+
+    assert cc.classify_change(old, new) is Level.MINOR
+    assert cc.check_sources(root) == []
+
+
+@each_source
+def test_cdcops_r7_adding_a_non_null_column_is_major(expected: Expected) -> None:
+    """[CDCOPS-R7] null 불가 컬럼(기본값 없는 필드)을 더하면 옛 레코드를 읽지 못해 major다."""
+    old = (ROOT / expected.schema_path).read_text("utf-8")
+    new = with_new_column(expected, {"name": NEW_COLUMN, "type": "string", "doc": "더한 컬럼."})
+
+    assert cc.classify_change(old, new) is Level.MAJOR
+
+
 def test_cdc_r3_version_is_raised_for_the_new_schemas() -> None:
     """[CDC-R3] 새 스키마 추가(minor)에 맞춰 VERSION이 0.5.0 이상이다."""
     version = (ROOT / "VERSION").read_text(encoding="utf-8")

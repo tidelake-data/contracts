@@ -1,0 +1,11 @@
+{
+  "source_topic": "commerce.cdc.orders.v1",
+  "source_partition": 0,
+  "source_offset": 8811,
+  "source_timestamp": 1798167601000,
+  "source_key": "fault-7-2",
+  "source_value": "\u0000\u0000\u0000\u0000\u0005\u0018order-000042",
+  "reason": "UNKNOWN_OP",
+  "detail": "op가 x다(c, u, d, r이 아니다)",
+  "job": "cdc-tables"
+}

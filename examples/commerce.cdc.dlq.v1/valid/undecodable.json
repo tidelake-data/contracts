@@ -1,0 +1,11 @@
+{
+  "source_topic": "commerce.cdc.products.v1",
+  "source_partition": 1,
+  "source_offset": 5120,
+  "source_timestamp": 1798167600000,
+  "source_key": "fault-7-1",
+  "source_value": "not-avro",
+  "reason": "UNDECODABLE",
+  "detail": "형식 표시(0x00)가 없다",
+  "job": "cdc-tables"
+}

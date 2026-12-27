@@ -9,6 +9,10 @@ description = "사용자 행동 이벤트(조회, 클릭, 장바구니). 같은 
 schema = "schemas/avro/commerce/behavior/QuarantinedRecord.avsc"
 description = "걸러 낸 행동 이벤트(DLQ). 해독 불가, 규칙 위반, 지연. 순서가 필요 없어 메시지 키가 없다."
 
+[topics."commerce.cdc.dlq.v1"]
+schema = "schemas/avro/commerce/behavior/QuarantinedRecord.avsc"
+description = "걸러 낸 변경 레코드(DLQ, CDCOPS-R1, R2). 해독 불가와 규칙 위반. bronze에 남지 않으므로 원본의 키와 값의 바이트를 싣는다. 순서가 필요 없어 메시지 키가 없다."
+
 [topics."commerce.cdc.products.v1"]
 schema = "schemas/avro/commerce/cdc/ProductChange.avsc"
 key = "product_id"
