@@ -90,3 +90,81 @@ def test_ingest_r12_topic_has_no_message_key() -> None:
     assert "key" not in topic
     assert cc.check_topics(ROOT) == []
     assert cc.check_examples(ROOT) == []
+
+
+# --- 변경 레코드의 격리(commerce.cdc.dlq.v1) ---------------------------------
+
+CDC_TOPIC = "commerce.cdc.dlq.v1"
+CDC_EXAMPLES = ROOT / "examples" / CDC_TOPIC
+CDC_JOB = "cdc-tables"
+CDC_RULE_REASONS = {"UNKNOWN_OP", "MISSING_POSITION", "INVALID_TIMESTAMP"}
+
+
+def topics() -> dict[str, dict[str, Any]]:
+    with (ROOT / "topics.toml").open("rb") as handle:
+        loaded: dict[str, dict[str, Any]] = tomllib.load(handle)["topics"]
+    return loaded
+
+
+def cdc_examples(kind: str) -> list[dict[str, Any]]:
+    paths = sorted((CDC_EXAMPLES / kind).glob("*.json"))
+    return [json.loads(path.read_text(encoding="utf-8")) for path in paths]
+
+
+def test_cdcops_r1_cdc_dlq_topic_shares_the_quarantine_schema_without_key() -> None:
+    """[CDCOPS-R1] 격리 토픽 commerce.cdc.dlq.v1은 INGEST-R12의 스키마를 쓰고 메시지 키가 없다."""
+    found = topics()
+
+    assert found[CDC_TOPIC]["schema"] == SCHEMA_PATH.relative_to(ROOT).as_posix()
+    assert found[CDC_TOPIC]["schema"] == found[TOPIC]["schema"]
+    assert "key" not in found[CDC_TOPIC]
+    assert cc.check_topics(ROOT) == []
+
+
+def test_cdcops_r1_undecodable_cdc_example_carries_original_bytes(schema: dict[str, Any]) -> None:
+    """[CDCOPS-R1] 해독할 수 없는 변경 레코드는 UNDECODABLE, cdc-tables, 원본 바이트로 통과한다."""
+    datum = next(d for d in cdc_examples("valid") if d["reason"] == "UNDECODABLE")
+
+    assert datum["job"] == CDC_JOB
+    assert datum["source_topic"].startswith("commerce.cdc.")
+    assert datum["source_key"] is not None
+    assert datum["source_value"] is not None
+    assert cc.validate_datum(schema, datum) == []
+
+
+def test_cdcops_r2_rule_violation_cdc_examples_carry_original_bytes(
+    schema: dict[str, Any],
+) -> None:
+    """[CDCOPS-R2] 규칙을 어긴 변경 레코드는 bronze에 남지 않아 사유 코드와 원본 바이트를 가진다."""
+    violations = [d for d in cdc_examples("valid") if d["reason"] != "UNDECODABLE"]
+
+    assert {d["reason"] for d in violations} == CDC_RULE_REASONS
+    for datum in violations:
+        assert datum["job"] == CDC_JOB
+        assert datum["source_key"] is not None
+        assert datum["source_value"] is not None
+        assert cc.validate_datum(schema, datum) == []
+
+
+def test_cdcops_r1_incomplete_cdc_quarantine_records_are_rejected(
+    schema: dict[str, Any],
+) -> None:
+    """[CDCOPS-R1] 사유나 잡이 빠지거나 원본 바이트의 형식이 틀린 변경 레코드 격리는 거부된다."""
+    invalid = cdc_examples("invalid")
+
+    assert len(invalid) >= 3
+    assert all(cc.validate_datum(schema, datum) != [] for datum in invalid)
+    assert cc.check_examples(ROOT) == []
+
+
+def test_cdcops_r1_schema_doc_covers_change_records(schema: dict[str, Any]) -> None:
+    """[CDCOPS-R1] 스키마 설명이 행동 이벤트와 변경 레코드의 격리 토픽을 모두 가리킨다."""
+    assert TOPIC in schema["doc"]
+    assert CDC_TOPIC in schema["doc"]
+    assert "CDCOPS-R1" in schema["doc"]
+
+
+def test_cdcops_r1_version_is_raised_for_the_new_topic() -> None:
+    """[CDCOPS-R1] 격리 토픽 추가(minor)에 맞춰 VERSION이 0.5.0에서 minor 이상 올랐다."""
+    version = (ROOT / "VERSION").read_text(encoding="utf-8")
+    assert cc.check_version("0.5.0", version, cc.Level.MINOR) is None

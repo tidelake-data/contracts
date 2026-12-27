@@ -1,0 +1,11 @@
+{
+  "source_topic": "commerce.cdc.products.v1",
+  "source_partition": 1,
+  "source_offset": 5121,
+  "source_timestamp": 1798167603000,
+  "source_key": "fault-7-4",
+  "source_value": "\u0000\u0000\u0000\u0000\u0003\u001cproduct-000042",
+  "reason": "INVALID_TIMESTAMP",
+  "detail": "updated_at이 ISO-8601이 아니다: yesterday",
+  "job": "cdc-tables"
+}

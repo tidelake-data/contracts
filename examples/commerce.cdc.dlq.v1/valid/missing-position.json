@@ -1,0 +1,11 @@
+{
+  "source_topic": "commerce.cdc.customers.v1",
+  "source_partition": 2,
+  "source_offset": 3307,
+  "source_timestamp": 1798167602000,
+  "source_key": "fault-7-3",
+  "source_value": "\u0000\u0000\u0000\u0000\u0004\u001ecustomer-000042",
+  "reason": "MISSING_POSITION",
+  "detail": "source_lsn이 없다",
+  "job": "cdc-tables"
+}
