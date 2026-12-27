@@ -212,10 +212,43 @@ def check_topics(root: Path) -> list[str]:
     return problems
 
 
+# ClickHouse 사본이 키마다 남길 행을 가리는 컬럼의 기본값(ADR-0009, GOLD-R11).
+DEFAULT_VERSION = "event_count"
+
+
+def table_version(meta: dict[str, Any]) -> str:
+    """ENRICH-R10: 테이블의 버전 컬럼 이름. version을 적지 않은 테이블은 event_count다."""
+    return str(meta.get("version", DEFAULT_VERSION))
+
+
+def _is_long(kind: Any) -> bool:
+    """null이 될 수 없는 long인지 본다. timestamp-millis처럼 논리 타입을 얹은 long도 long이다."""
+    return kind == "long" or (isinstance(kind, dict) and kind.get("type") == "long")
+
+
+def _version_problems(label: str, schema_path: Path, meta: dict[str, Any]) -> list[str]:
+    """ENRICH-R10: 적어 둔 version이 스키마에 있는 null 아닌 long 필드인지 본다.
+
+    값이 줄어드는 행도 마지막에 낸 값이 이기려면 버전은 크기를 비교할 수 있는 정수여야 한다.
+    version을 적지 않은 테이블은 지금까지처럼 이 검사를 받지 않는다.
+    """
+    if "version" not in meta:
+        return []
+    name = meta["version"]
+    fields = {f["name"]: f for f in json.loads(schema_path.read_text("utf-8"))["fields"]}
+    found = fields.get(name)
+    if found is None:
+        return [f"{label}: version 필드 {name}가 스키마에 없다."]
+    if not _is_long(found["type"]):
+        return [f"{label}: version 필드 {name}가 null이 될 수 없는 long이 아니다."]
+    return []
+
+
 def check_tables(root: Path) -> list[str]:
     """GOLD-R13: 테이블의 스키마가 있고, 키 필드가 있으며 null이 될 수 없는지 본다.
 
     테이블은 키마다 최신 값 하나를 가지므로(GOLD-R6) 키가 없는 테이블은 받지 않는다.
+    ENRICH-R10: version을 적은 테이블은 그 필드가 null 아닌 long인지도 본다.
     """
     problems: list[str] = []
     for table, meta in _tables(root).items():
@@ -227,6 +260,7 @@ def check_tables(root: Path) -> list[str]:
         if not keys:
             problems.append(f"테이블 {table}: 키 필드가 하나 이상 있어야 한다.")
         problems.extend(_key_problems(f"테이블 {table}", schema_path, keys))
+        problems.extend(_version_problems(f"테이블 {table}", schema_path, meta))
     return problems
 
 

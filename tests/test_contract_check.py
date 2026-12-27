@@ -303,6 +303,57 @@ def test_gold_r13_table_examples_are_checked_like_topics(tmp_path: Path) -> None
     assert cc.check_examples(root) == []
 
 
+VERSIONED_SCHEMA = {
+    "type": "record",
+    "name": "V",
+    "fields": [
+        {"name": "k", "type": "string"},
+        {"name": "n", "type": "long"},
+        {"name": "at", "type": {"type": "long", "logicalType": "timestamp-millis"}},
+        {"name": "maybe", "type": ["null", "long"], "default": None},
+        {"name": "text", "type": "string"},
+        {"name": "ratio", "type": "double"},
+    ],
+}
+
+
+def versioned_repo(root: Path, versions: dict[str, str]) -> Path:
+    (root / "schemas").mkdir()
+    (root / "schemas/V.avsc").write_text(json.dumps(VERSIONED_SCHEMA), encoding="utf-8")
+    entries = "".join(
+        f'[tables."{table}"]\nschema = "schemas/V.avsc"\nkey = ["k"]\nversion = "{column}"\n'
+        for table, column in versions.items()
+    )
+    (root / "tables.toml").write_text(entries, encoding="utf-8")
+    return root
+
+
+def test_enrich_r10_version_must_be_a_required_long_field(tmp_path: Path) -> None:
+    """[ENRICH-R10] version은 스키마에 있고 null이 될 수 없는 long 필드여야 한다."""
+    root = versioned_repo(
+        tmp_path,
+        {"g.missing": "zzz", "g.nullable": "maybe", "g.text": "text", "g.double": "ratio"},
+    )
+
+    problems = cc.check_tables(root)
+
+    assert len(problems) == 4
+    for name in ("g.missing", "g.nullable", "g.text", "g.double"):
+        assert any(name in p and "version" in p for p in problems)
+
+
+def test_enrich_r10_version_as_long_or_timestamp_is_accepted(tmp_path: Path) -> None:
+    """[ENRICH-R10] long이나 timestamp-millis(long) 필드를 가리키는 version은 통과한다."""
+    root = versioned_repo(tmp_path, {"g.count": "n", "g.time": "at"})
+    assert cc.check_tables(root) == []
+
+
+def test_enrich_r10_version_defaults_to_event_count() -> None:
+    """[ENRICH-R10] version을 적지 않은 테이블의 버전 컬럼은 event_count다."""
+    assert cc.table_version({"schema": "s.avsc", "key": ["k"]}) == "event_count"
+    assert cc.table_version({"schema": "s.avsc", "key": ["k"], "version": "at"}) == "at"
+
+
 def test_cli_runs_all_checks_on_this_repo(capsys: pytest.CaptureFixture[str]) -> None:
     root = Path(__file__).resolve().parents[1]
     assert cc.main(["--root", str(root), "--base", "origin/main"]) == 0

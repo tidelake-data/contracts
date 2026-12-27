@@ -70,9 +70,9 @@ def examples(table: str, kind: str) -> list[Path]:
     return sorted((ROOT / "examples" / table / kind).glob("*.json"))
 
 
-def test_gold_r13_three_tables_are_defined() -> None:
-    """[GOLD-R13] tables.toml은 gold 테이블 셋을 정의하고 테이블 검사를 통과한다."""
-    assert sorted(tables()) == sorted(TABLES)
+def test_gold_r13_gold_tables_are_defined() -> None:
+    """[GOLD-R13] tables.toml은 gold 테이블 셋과 ENRICH 테이블 하나를 정의하고 검사를 통과한다."""
+    assert sorted(tables()) == sorted([*TABLES, ENRICH_TABLE])
     assert cc.check_tables(ROOT) == []
 
 
@@ -177,3 +177,99 @@ def test_gold_r13_version_is_raised_for_new_schemas() -> None:
     version = (ROOT / "VERSION").read_text(encoding="utf-8")
     assert cc.check_version("0.2.0", version, Level.MINOR) is None
     assert cc.parse_version(version) >= (0, 3, 0)
+
+
+# --- ENRICH: 상품 정보를 붙인 카테고리 지표 --------------------------------
+
+# 메인 레포 변경 014 설계 문서의 "계약 변경" 표와 같다.
+ENRICH_TABLE = "gold.category_activity_1m"
+ENRICH_SCHEMA = "schemas/avro/commerce/enrich/CategoryActivity1m.avsc"
+ENRICH_KEYS = ["window_start", "category"]
+ENRICH_VALUES = [
+    "view_count",
+    "click_count",
+    "add_to_cart_count",
+    "add_amount",
+    "event_count",
+    "order_count",
+    "order_amount",
+    "emitted_at",
+]
+ENRICH_TIMESTAMPS = ["window_start", "emitted_at"]
+
+
+def enrich_schema() -> dict[str, Any]:
+    loaded: dict[str, Any] = json.loads((ROOT / ENRICH_SCHEMA).read_text("utf-8"))
+    return loaded
+
+
+def enrich_fields() -> dict[str, dict[str, Any]]:
+    return {f["name"]: f for f in enrich_schema()["fields"]}
+
+
+def test_enrich_r1_category_activity_table_points_to_its_record_and_keys() -> None:
+    """[ENRICH-R1] gold.category_activity_1m은 새 스키마와 키 window_start, category를 가리킨다."""
+    meta = tables()[ENRICH_TABLE]
+    assert meta["schema"] == ENRICH_SCHEMA
+    assert meta["key"] == ENRICH_KEYS
+    assert enrich_schema()["name"] == "CategoryActivity1m"
+    assert enrich_schema()["namespace"] == "etl.commerce.enrich.gold.v1"
+
+
+def test_enrich_r1_columns_are_keys_then_values() -> None:
+    """[ENRICH-R1] 스키마의 필드는 키와 값이 전부이고 순서가 같다(두 저장소의 컬럼이 된다)."""
+    assert [f["name"] for f in enrich_schema()["fields"]] == [*ENRICH_KEYS, *ENRICH_VALUES]
+
+
+def test_enrich_r1_field_types_follow_the_design() -> None:
+    """[ENRICH-R1] 시각은 timestamp-millis, category는 문자열, 나머지는 기본값 없는 long이다."""
+    fields = enrich_fields()
+    assert fields["category"]["type"] == "string"
+    for name in ENRICH_TIMESTAMPS:
+        assert fields[name]["type"] == TIMESTAMP
+    numbers = [n for n in ENRICH_VALUES if n not in ENRICH_TIMESTAMPS]
+    for name in numbers:
+        assert fields[name]["type"] == "long"
+    assert all("default" not in f for f in fields.values())
+
+
+def test_enrich_r1_every_field_says_why_it_exists() -> None:
+    """[ENRICH-R1] 모든 필드와 레코드에 설명이 있다."""
+    assert enrich_schema().get("doc")
+    assert all(f.get("doc") for f in enrich_schema()["fields"])
+
+
+def test_enrich_r1_valid_examples_pass() -> None:
+    """[ENRICH-R1] 통과 예시(UNKNOWN 카테고리, 건수가 0이 된 행 포함)는 스키마로 검증된다."""
+    paths = examples(ENRICH_TABLE, "valid")
+    assert len(paths) >= 2
+    for path in paths:
+        assert cc.validate_datum(enrich_schema(), json.loads(path.read_text("utf-8"))) == []
+
+
+def test_enrich_r1_invalid_examples_are_rejected() -> None:
+    """[ENRICH-R1] 키가 없거나 버전 컬럼이 null이거나 금액의 형식이 틀린 예시는 거부된다."""
+    paths = examples(ENRICH_TABLE, "invalid")
+    assert len(paths) >= 3
+    for path in paths:
+        assert cc.validate_datum(enrich_schema(), json.loads(path.read_text("utf-8"))) != []
+
+
+def test_enrich_r10_category_activity_versions_by_emitted_at() -> None:
+    """[ENRICH-R10] 이 테이블의 ClickHouse 버전 컬럼은 tables.toml이 정한 emitted_at이다."""
+    assert tables()[ENRICH_TABLE]["version"] == "emitted_at"
+    assert cc.check_tables(ROOT) == []
+
+
+def test_enrich_r10_other_tables_keep_the_default_version() -> None:
+    """[ENRICH-R10] version을 적지 않은 기존 테이블은 기본값 event_count를 쓴다."""
+    for table in TABLES:
+        assert "version" not in tables()[table]
+        assert cc.table_version(tables()[table]) == "event_count"
+    assert cc.table_version(tables()[ENRICH_TABLE]) == "emitted_at"
+
+
+def test_enrich_r1_version_is_raised_for_the_new_schema() -> None:
+    """[ENRICH-R1] 새 스키마 추가(minor)에 맞춰 VERSION이 0.6.0에서 0.7.0 이상으로 올랐다."""
+    version = (ROOT / "VERSION").read_text(encoding="utf-8")
+    assert cc.check_version("0.6.0", version, Level.MINOR) is None
