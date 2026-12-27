@@ -1,0 +1,58 @@
+{
+  "type": "record",
+  "name": "CategoryActivity1m",
+  "namespace": "etl.commerce.enrich.gold.v1",
+  "doc": "ENRICH-R1: 테이블 gold.category_activity_1m의 한 행. 1분 구간 하나에서 카테고리 하나가 받은 행동과 주문을, 그 시각의 상품 정보로 묶은 값이다. 키는 window_start, category다.",
+  "fields": [
+    {
+      "name": "window_start",
+      "type": { "type": "long", "logicalType": "timestamp-millis" },
+      "doc": "구간의 시작(UTC, 밀리초, 분 단위로 내림). 이벤트는 occurred_at, 주문은 ordered_at이 속한 1분이다(ENRICH-R4, R5). 키의 일부다."
+    },
+    {
+      "name": "category",
+      "type": "string",
+      "doc": "그 시각의 상품 카테고리(ENRICH-R2). 그 시각에 알려진 상품 정보가 없으면 UNKNOWN이다. 원천의 분류가 늘어도 읽히도록 enum이 아니라 문자열이다. 키의 일부다."
+    },
+    {
+      "name": "view_count",
+      "type": "long",
+      "doc": "조회(VIEW) 건수(ENRICH-R4)."
+    },
+    {
+      "name": "click_count",
+      "type": "long",
+      "doc": "클릭(CLICK) 건수(ENRICH-R4)."
+    },
+    {
+      "name": "add_to_cart_count",
+      "type": "long",
+      "doc": "장바구니 담기(ADD_TO_CART) 건수(ENRICH-R4)."
+    },
+    {
+      "name": "add_amount",
+      "type": "long",
+      "doc": "담은 금액의 합(원 단위 정수). 담은 수량에 담은 시각의 가격을 곱한다(ENRICH-R4). 가격이 정수라 합도 정수다."
+    },
+    {
+      "name": "event_count",
+      "type": "long",
+      "doc": "이 키에 반영된 이벤트 수(세 종류 밖의 행동도 센다, ENRICH-R4). 카테고리가 바뀌면 줄 수 있어 이 테이블에서는 버전 컬럼이 아니다(ENRICH-R10)."
+    },
+    {
+      "name": "order_count",
+      "type": "long",
+      "doc": "취소되지 않은 주문 수(ENRICH-R5). 주문이 취소되거나 삭제되면 준다."
+    },
+    {
+      "name": "order_amount",
+      "type": "long",
+      "doc": "취소되지 않은 주문의 amount 합(원 단위 정수, ENRICH-R5)."
+    },
+    {
+      "name": "emitted_at",
+      "type": { "type": "long", "logicalType": "timestamp-millis" },
+      "doc": "행을 내보낸 처리 시각(UTC, 밀리초). 값이 줄어든 행도 나중에 낸 행이 이기도록 ClickHouse 사본이 키마다 이 값이 가장 큰 행을 남긴다(ENRICH-R10). 버전 컬럼의 이름은 tables.toml의 version이 정한다."
+    }
+  ]
+}
