@@ -37,7 +37,7 @@
     {
       "name": "event_count",
       "type": "long",
-      "doc": "이 키에 반영된 이벤트 수(세 종류 밖의 행동도 센다, ENRICH-R4). 카테고리가 바뀌면 줄 수 있어 이 테이블에서는 버전 컬럼이 아니다(ENRICH-R10)."
+      "doc": "이 키에 반영된 이벤트 수(세 종류 밖의 행동도 센다, ENRICH-R4). 카테고리가 바뀌면 줄 수 있어 이 테이블에서는 버전 컬럼이 아니다(ENRICHOPS-R1)."
     },
     {
       "name": "order_count",
@@ -52,7 +52,7 @@
     {
       "name": "emitted_at",
       "type": { "type": "long", "logicalType": "timestamp-millis" },
-      "doc": "행을 내보낸 처리 시각(UTC, 밀리초). 값이 줄어든 행도 나중에 낸 행이 이기도록 ClickHouse 사본이 키마다 이 값이 가장 큰 행을 남긴다(ENRICH-R10). 버전 컬럼의 이름은 tables.toml의 version이 정한다."
+      "doc": "행을 내보낸 처리 시각(UTC, 밀리초). 값이 줄어든 행도 나중에 낸 행이 이기도록 ClickHouse 사본이 키마다 이 값이 가장 큰 행을 남긴다(ENRICHOPS-R1). 버전 컬럼의 이름은 tables.toml의 version이 정한다."
     }
   ]
 }

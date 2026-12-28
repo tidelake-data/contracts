@@ -217,7 +217,7 @@ DEFAULT_VERSION = "event_count"
 
 
 def table_version(meta: dict[str, Any]) -> str:
-    """ENRICH-R10: 테이블의 버전 컬럼 이름. version을 적지 않은 테이블은 event_count다."""
+    """ENRICHOPS-R1: 테이블의 버전 컬럼 이름. version을 적지 않은 테이블은 event_count다."""
     return str(meta.get("version", DEFAULT_VERSION))
 
 
@@ -227,7 +227,7 @@ def _is_long(kind: Any) -> bool:
 
 
 def _version_problems(label: str, schema_path: Path, meta: dict[str, Any]) -> list[str]:
-    """ENRICH-R10: 적어 둔 version이 스키마에 있는 null 아닌 long 필드인지 본다.
+    """ENRICHOPS-R1: 적어 둔 version이 스키마에 있는 null 아닌 long 필드인지 본다.
 
     값이 줄어드는 행도 마지막에 낸 값이 이기려면 버전은 크기를 비교할 수 있는 정수여야 한다.
     version을 적지 않은 테이블은 지금까지처럼 이 검사를 받지 않는다.
@@ -248,7 +248,7 @@ def check_tables(root: Path) -> list[str]:
     """GOLD-R13: 테이블의 스키마가 있고, 키 필드가 있으며 null이 될 수 없는지 본다.
 
     테이블은 키마다 최신 값 하나를 가지므로(GOLD-R6) 키가 없는 테이블은 받지 않는다.
-    ENRICH-R10: version을 적은 테이블은 그 필드가 null 아닌 long인지도 본다.
+    ENRICHOPS-R1: version을 적은 테이블은 그 필드가 null 아닌 long인지도 본다.
     """
     problems: list[str] = []
     for table, meta in _tables(root).items():
