@@ -328,8 +328,8 @@ def versioned_repo(root: Path, versions: dict[str, str]) -> Path:
     return root
 
 
-def test_enrich_r10_version_must_be_a_required_long_field(tmp_path: Path) -> None:
-    """[ENRICH-R10] version은 스키마에 있고 null이 될 수 없는 long 필드여야 한다."""
+def test_enrichops_r1_version_must_be_a_required_long_field(tmp_path: Path) -> None:
+    """[ENRICHOPS-R1] version은 스키마에 있고 null이 될 수 없는 long 필드여야 한다."""
     root = versioned_repo(
         tmp_path,
         {"g.missing": "zzz", "g.nullable": "maybe", "g.text": "text", "g.double": "ratio"},
@@ -342,14 +342,14 @@ def test_enrich_r10_version_must_be_a_required_long_field(tmp_path: Path) -> Non
         assert any(name in p and "version" in p for p in problems)
 
 
-def test_enrich_r10_version_as_long_or_timestamp_is_accepted(tmp_path: Path) -> None:
-    """[ENRICH-R10] long이나 timestamp-millis(long) 필드를 가리키는 version은 통과한다."""
+def test_enrichops_r1_version_as_long_or_timestamp_is_accepted(tmp_path: Path) -> None:
+    """[ENRICHOPS-R1] long이나 timestamp-millis(long) 필드를 가리키는 version은 통과한다."""
     root = versioned_repo(tmp_path, {"g.count": "n", "g.time": "at"})
     assert cc.check_tables(root) == []
 
 
-def test_enrich_r10_version_defaults_to_event_count() -> None:
-    """[ENRICH-R10] version을 적지 않은 테이블의 버전 컬럼은 event_count다."""
+def test_enrichops_r1_version_defaults_to_event_count() -> None:
+    """[ENRICHOPS-R1] version을 적지 않은 테이블의 버전 컬럼은 event_count다."""
     assert cc.table_version({"schema": "s.avsc", "key": ["k"]}) == "event_count"
     assert cc.table_version({"schema": "s.avsc", "key": ["k"], "version": "at"}) == "at"
 

@@ -255,14 +255,14 @@ def test_enrich_r1_invalid_examples_are_rejected() -> None:
         assert cc.validate_datum(enrich_schema(), json.loads(path.read_text("utf-8"))) != []
 
 
-def test_enrich_r10_category_activity_versions_by_emitted_at() -> None:
-    """[ENRICH-R10] 이 테이블의 ClickHouse 버전 컬럼은 tables.toml이 정한 emitted_at이다."""
+def test_enrichops_r1_category_activity_versions_by_emitted_at() -> None:
+    """[ENRICHOPS-R1] 이 테이블의 ClickHouse 버전 컬럼은 tables.toml이 정한 emitted_at이다."""
     assert tables()[ENRICH_TABLE]["version"] == "emitted_at"
     assert cc.check_tables(ROOT) == []
 
 
-def test_enrich_r10_other_tables_keep_the_default_version() -> None:
-    """[ENRICH-R10] version을 적지 않은 기존 테이블은 기본값 event_count를 쓴다."""
+def test_enrichops_r1_other_tables_keep_the_default_version() -> None:
+    """[ENRICHOPS-R1] version을 적지 않은 기존 테이블은 기본값 event_count를 쓴다."""
     for table in TABLES:
         assert "version" not in tables()[table]
         assert cc.table_version(tables()[table]) == "event_count"
